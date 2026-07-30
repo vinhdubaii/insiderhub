@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Activate from './pages/Activate'
+import Lesson from './pages/Lesson'
 
 // ============================================
 // PLACEHOLDER: các trang này sẽ được thay bằng
@@ -29,10 +30,6 @@ function Placeholder({ name }) {
 
 function CourseDetail() {
   return <Placeholder name="CourseDetail (chi tiết khoá học)" />
-}
-
-function Lesson() {
-  return <Placeholder name="Lesson (xem bài giảng)" />
 }
 
 function MyCourses() {
