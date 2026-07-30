@@ -9,6 +9,12 @@
 // 2. Query activation_codes tìm mã tương ứng, is_used = false
 // 3. Nếu hợp lệ: insert enrollments + set is_used = true
 // 4. Trả kết quả JSON về client
+//
+// LƯU Ý QUAN TRỌNG: với secret key mới (sb_secret_...), Supabase KHÔNG
+// chấp nhận key này trong header Authorization: Bearer — chỉ chấp nhận
+// qua header "apikey". Khác với JWT service_role key kiểu cũ (phải gửi
+// cả 2 header). Toàn bộ request dùng SUPABASE_SECRET_KEY dưới đây chỉ
+// gửi qua header "apikey", không có Authorization.
 
 export async function onRequestPost(context) {
   const { request, env } = context
@@ -39,6 +45,8 @@ export async function onRequestPost(context) {
   })
 
   if (!userRes.ok) {
+    const errText = await userRes.text()
+    console.error('Lỗi verify user:', userRes.status, errText)
     return jsonResponse({ error: 'Phiên đăng nhập không hợp lệ.' }, 401)
   }
 
@@ -63,7 +71,8 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: 'Vui lòng nhập mã kích hoạt.' }, 400)
   }
 
-  // ---- Bước 3: Query activation_codes bằng service key (bypass RLS) ----
+  // ---- Bước 3: Query activation_codes bằng secret key (bypass RLS) ----
+  // CHỈ dùng header apikey, KHÔNG dùng Authorization: Bearer với secret key mới
   const codeRes = await fetch(
     `${SUPABASE_URL}/rest/v1/activation_codes?code=eq.${encodeURIComponent(
       code
@@ -71,12 +80,13 @@ export async function onRequestPost(context) {
     {
       headers: {
         apikey: SUPABASE_SECRET_KEY,
-        Authorization: `Bearer ${SUPABASE_SECRET_KEY}`,
       },
     }
   )
 
   if (!codeRes.ok) {
+    const errText = await codeRes.text()
+    console.error('Lỗi query activation_codes:', codeRes.status, errText)
     return jsonResponse({ error: 'Lỗi khi kiểm tra mã kích hoạt.' }, 500)
   }
 
@@ -98,10 +108,15 @@ export async function onRequestPost(context) {
     {
       headers: {
         apikey: SUPABASE_SECRET_KEY,
-        Authorization: `Bearer ${SUPABASE_SECRET_KEY}`,
       },
     }
   )
+
+  if (!existingRes.ok) {
+    const errText = await existingRes.text()
+    console.error('Lỗi query enrollments:', existingRes.status, errText)
+    return jsonResponse({ error: 'Lỗi khi kiểm tra khoá học đã sở hữu.' }, 500)
+  }
 
   const existingRows = await existingRes.json()
 
@@ -117,7 +132,6 @@ export async function onRequestPost(context) {
     method: 'POST',
     headers: {
       apikey: SUPABASE_SECRET_KEY,
-      Authorization: `Bearer ${SUPABASE_SECRET_KEY}`,
       'Content-Type': 'application/json',
       Prefer: 'return=minimal',
     },
@@ -129,7 +143,7 @@ export async function onRequestPost(context) {
 
   if (!enrollRes.ok) {
     const errText = await enrollRes.text()
-    console.error('Lỗi insert enrollment:', errText)
+    console.error('Lỗi insert enrollment:', enrollRes.status, errText)
     return jsonResponse({ error: 'Không thể kích hoạt khoá học.' }, 500)
   }
 
@@ -140,7 +154,6 @@ export async function onRequestPost(context) {
       method: 'PATCH',
       headers: {
         apikey: SUPABASE_SECRET_KEY,
-        Authorization: `Bearer ${SUPABASE_SECRET_KEY}`,
         'Content-Type': 'application/json',
         Prefer: 'return=minimal',
       },
@@ -153,10 +166,10 @@ export async function onRequestPost(context) {
   )
 
   if (!updateCodeRes.ok) {
+    const errText = await updateCodeRes.text()
+    console.error('Lỗi đánh dấu mã đã dùng:', updateCodeRes.status, errText)
     // Enrollment đã tạo thành công, chỉ lỗi ở bước đánh dấu mã —
-    // không rollback vì user đã có quyền truy cập khoá học rồi,
-    // chỉ log lỗi để sau này kiểm tra thủ công
-    console.error('Lỗi đánh dấu mã đã dùng, nhưng enrollment đã tạo thành công.')
+    // không rollback vì user đã có quyền truy cập khoá học rồi
   }
 
   return jsonResponse({
