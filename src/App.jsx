@@ -1,5 +1,7 @@
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
 import Home from './pages/Home'
+import Login from './pages/Login'
+import Activate from './pages/Activate'
 
 // ============================================
 // PLACEHOLDER: các trang này sẽ được thay bằng
@@ -31,14 +33,6 @@ function CourseDetail() {
 
 function Lesson() {
   return <Placeholder name="Lesson (xem bài giảng)" />
-}
-
-function Activate() {
-  return <Placeholder name="Activate (nhập mã kích hoạt)" />
-}
-
-function Login() {
-  return <Placeholder name="Login (đăng nhập Google)" />
 }
 
 function MyCourses() {
