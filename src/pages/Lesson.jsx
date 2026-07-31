@@ -2,23 +2,27 @@ import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { getCurrentSession } from '../lib/auth'
 import VideoPlayer from '../components/VideoPlayer'
-import DriveViewer from '../components/DriveViewer'
-import LessonSidebar from '../components/LessonSidebar'
+import VideoList from '../components/VideoList'
+import DocumentButton from '../components/DocumentButton'
+import ChapterList from '../components/ChapterList'
 
 function Lesson() {
   const { lessonId } = useParams()
 
   const [lesson, setLesson] = useState(null)
-  const [lessons, setLessons] = useState([])
+  const [chapters, setChapters] = useState([])
   const [hasAccess, setHasAccess] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [courseId, setCourseId] = useState(null)
+  const [activeVideoId, setActiveVideoId] = useState(null)
 
+  // Tải nội dung bài học đang xem
   useEffect(() => {
     async function loadLesson() {
       setLoading(true)
       setError(null)
+      setLesson(null)
 
       const session = await getCurrentSession()
       const headers = session
@@ -29,8 +33,6 @@ function Lesson() {
         const res = await fetch(`/api/get-lesson?id=${lessonId}`, { headers })
         const data = await res.json()
 
-        // course_id luôn có trong response (kể cả lỗi 401/403),
-        // dùng để tải sidebar + biết dẫn link kích hoạt đúng khoá
         if (data.course_id) {
           setCourseId(data.course_id)
         }
@@ -41,6 +43,13 @@ function Lesson() {
         } else {
           setLesson(data)
           setHasAccess(data.has_access)
+          // Mặc định phát video đầu tiên (order_index nhỏ nhất)
+          if (data.videos && data.videos.length > 0) {
+            const sorted = [...data.videos].sort(
+              (a, b) => a.order_index - b.order_index
+            )
+            setActiveVideoId(sorted[0].youtube_video_id)
+          }
         }
       } catch (err) {
         console.error('Lỗi tải bài học:', err)
@@ -53,23 +62,23 @@ function Lesson() {
     loadLesson()
   }, [lessonId])
 
-  // Tải danh sách bài học cho sidebar sau khi đã biết course_id
+  // Tải cây chương/bài học cho sidebar sau khi biết course_id
   useEffect(() => {
     if (!courseId) return
 
-    async function loadLessonsList() {
+    async function loadChapters() {
       try {
         const res = await fetch(`/api/get-lessons?course_id=${courseId}`)
         const data = await res.json()
         if (res.ok) {
-          setLessons(data.lessons)
+          setChapters(data.chapters)
         }
       } catch (err) {
-        console.error('Lỗi tải danh sách bài học:', err)
+        console.error('Lỗi tải mục lục:', err)
       }
     }
 
-    loadLessonsList()
+    loadChapters()
   }, [courseId])
 
   if (loading) {
@@ -82,14 +91,6 @@ function Lesson() {
 
   return (
     <div className="lesson-page">
-      {lessons.length > 0 && (
-        <LessonSidebar
-          lessons={lessons}
-          currentLessonId={lessonId}
-          hasAccess={hasAccess}
-        />
-      )}
-
       <div className="lesson-page__content">
         {error && !lesson ? (
           <div className="lesson-page__blocked">
@@ -100,12 +101,28 @@ function Lesson() {
           </div>
         ) : (
           <>
+            <VideoPlayer videoId={activeVideoId} title={lesson.title} />
+
             <h1>{lesson.title}</h1>
-            <VideoPlayer videoId={lesson.youtube_video_id} title={lesson.title} />
-            <DriveViewer fileId={lesson.drive_file_id} title={lesson.title} />
+
+            <VideoList
+              videos={lesson.videos}
+              activeVideoId={activeVideoId}
+              onSelect={setActiveVideoId}
+            />
+
+            <DocumentButton folderId={lesson.document_folder_id} />
           </>
         )}
       </div>
+
+      {chapters.length > 0 && (
+        <ChapterList
+          chapters={chapters}
+          currentLessonId={lessonId}
+          hasAccess={hasAccess}
+        />
+      )}
     </div>
   )
 }

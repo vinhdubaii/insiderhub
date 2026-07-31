@@ -1,8 +1,11 @@
 /**
- * Nhúng video YouTube (Unlisted) qua iframe embed chuẩn.
+ * Nhúng đúng 1 video YouTube (Unlisted) tại 1 thời điểm.
+ * Không dùng playlist -> không hiện UI danh sách của YouTube,
+ * danh sách video con do web tự vẽ (xem VideoList.jsx).
+ *
  * props:
- *   - videoId: string (chỉ cần ID, không phải link đầy đủ)
- *   - title: string (dùng cho accessibility, không bắt buộc)
+ *   - videoId: string
+ *   - title: string (accessibility)
  */
 function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
   if (!videoId) {
@@ -13,14 +16,13 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
     )
   }
 
-  // rel=0: không hiện video liên quan từ kênh khác sau khi xem xong
-  // modestbranding=1: giảm bớt logo YouTube nổi bật trên player
   const embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1`
 
   return (
     <div className="video-player">
       <div className="video-player__frame-wrapper">
         <iframe
+          key={videoId}
           src={embedUrl}
           title={title}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"

@@ -2,13 +2,20 @@
 //
 // Endpoint: GET /api/get-lessons?course_id=<course_id>
 //
-// Trả về danh sách TÊN bài học của 1 khoá học (dùng cho sidebar/curriculum),
-// KHÔNG bao giờ trả về youtube_video_id hoặc drive_file_id ở đây —
-// những trường đó chỉ lấy qua /api/get-lesson (số ít) sau khi verify quyền sở hữu.
+// Trả về cấu trúc CHƯƠNG lồng BÀI HỌC cho sidebar (cây thư mục).
+// Chỉ trả metadata an toàn (title, order_index, is_free_preview) —
+// KHÔNG bao giờ trả youtube_video_id/document_folder_id ở đây,
+// những trường đó chỉ lấy qua /api/get-lesson (số ít) sau khi verify quyền.
 //
-// Không cần đăng nhập để gọi endpoint này, vì đây chỉ là metadata công khai
-// (tên bài học, thứ tự, có phải free preview hay không) — giống việc xem
-// mục lục khoá học trước khi mua, không phải nội dung nhạy cảm.
+// Response:
+// {
+//   chapters: [
+//     {
+//       id, title, order_index,
+//       lessons: [{ id, title, order_index, is_free_preview }]
+//     }
+//   ]
+// }
 
 export async function onRequestGet(context) {
   const { request, env } = context
@@ -30,12 +37,34 @@ export async function onRequestGet(context) {
     return jsonResponse({ error: 'Thiếu tham số course_id.' }, 400)
   }
 
-  // Chỉ select đúng các cột an toàn — KHÔNG bao giờ thêm
-  // youtube_video_id hoặc drive_file_id vào select này.
-  const lessonsRes = await fetch(
-    `${SUPABASE_URL}/rest/v1/lessons?course_id=eq.${encodeURIComponent(
+  // Query chapters của khoá học này
+  const chaptersRes = await fetch(
+    `${SUPABASE_URL}/rest/v1/chapters?course_id=eq.${encodeURIComponent(
       courseId
-    )}&select=id,title,order_index,is_free_preview&order=order_index.asc`,
+    )}&select=id,title,order_index&order=order_index.asc`,
+    {
+      headers: {
+        apikey: SUPABASE_SECRET_KEY,
+      },
+    }
+  )
+
+  if (!chaptersRes.ok) {
+    const errText = await chaptersRes.text()
+    console.error('Lỗi query chapters:', chaptersRes.status, errText)
+    return jsonResponse({ error: 'Lỗi khi tải danh sách chương.' }, 500)
+  }
+
+  const chapters = await chaptersRes.json()
+
+  if (chapters.length === 0) {
+    return jsonResponse({ chapters: [] })
+  }
+
+  // Query tất cả lessons thuộc các chapter này trong 1 lần gọi
+  const chapterIds = chapters.map((c) => c.id).join(',')
+  const lessonsRes = await fetch(
+    `${SUPABASE_URL}/rest/v1/lessons?chapter_id=in.(${chapterIds})&select=id,title,order_index,is_free_preview,chapter_id&order=order_index.asc`,
     {
       headers: {
         apikey: SUPABASE_SECRET_KEY,
@@ -45,13 +74,28 @@ export async function onRequestGet(context) {
 
   if (!lessonsRes.ok) {
     const errText = await lessonsRes.text()
-    console.error('Lỗi query lessons list:', lessonsRes.status, errText)
+    console.error('Lỗi query lessons:', lessonsRes.status, errText)
     return jsonResponse({ error: 'Lỗi khi tải danh sách bài học.' }, 500)
   }
 
   const lessons = await lessonsRes.json()
 
-  return jsonResponse({ lessons })
+  // Gộp lessons vào đúng chapter tương ứng
+  const chaptersWithLessons = chapters.map((chapter) => ({
+    id: chapter.id,
+    title: chapter.title,
+    order_index: chapter.order_index,
+    lessons: lessons
+      .filter((l) => l.chapter_id === chapter.id)
+      .map((l) => ({
+        id: l.id,
+        title: l.title,
+        order_index: l.order_index,
+        is_free_preview: l.is_free_preview,
+      })),
+  }))
+
+  return jsonResponse({ chapters: chaptersWithLessons })
 }
 
 function jsonResponse(data, status = 200) {

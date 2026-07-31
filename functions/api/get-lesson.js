@@ -4,12 +4,10 @@
 // Header: Authorization: Bearer <access_token> (tuỳ chọn - free preview không cần)
 //
 // Luồng xử lý:
-// 1. Query lesson theo id, lấy course_id + is_free_preview
-// 2. Nếu is_free_preview = true -> trả về video_id/drive_id luôn
-// 3. Nếu không -> verify JWT, kiểm tra enrollments -> có thì trả, không thì chặn (403)
-//
-// LƯU Ý: course_id luôn được trả về (kể cả khi bị chặn 403), để frontend biết
-// dẫn link "kích hoạt" đúng khoá học và gọi được /api/get-lessons cho sidebar.
+// 1. Query lesson theo id, join chapters để lấy course_id
+// 2. Nếu is_free_preview = true -> query kèm lesson_videos, trả về luôn
+// 3. Nếu không -> verify JWT, kiểm tra enrollments -> có thì trả (kèm videos),
+//    không thì chặn (403), vẫn kèm course_id để frontend biết dẫn link kích hoạt
 //
 // Secret key mới chỉ gửi qua header "apikey", KHÔNG dùng Authorization: Bearer.
 
@@ -33,10 +31,11 @@ export async function onRequestGet(context) {
     return jsonResponse({ error: 'Thiếu tham số id bài học.' }, 400)
   }
 
+  // ---- Query lesson, join chapters để lấy course_id ----
   const lessonRes = await fetch(
     `${SUPABASE_URL}/rest/v1/lessons?id=eq.${encodeURIComponent(
       lessonId
-    )}&select=id,course_id,title,youtube_video_id,drive_file_id,is_free_preview`,
+    )}&select=id,title,document_folder_id,is_free_preview,chapter_id,chapters(course_id)`,
     {
       headers: {
         apikey: SUPABASE_SECRET_KEY,
@@ -57,15 +56,33 @@ export async function onRequestGet(context) {
   }
 
   const lesson = lessonRows[0]
+  const courseId = lesson.chapters?.course_id || null
+
+  // Hàm phụ: query danh sách video con của bài học này
+  async function fetchVideos() {
+    const videosRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/lesson_videos?lesson_id=eq.${encodeURIComponent(
+        lessonId
+      )}&select=id,youtube_video_id,label,order_index&order=order_index.asc`,
+      {
+        headers: {
+          apikey: SUPABASE_SECRET_KEY,
+        },
+      }
+    )
+    if (!videosRes.ok) return []
+    return await videosRes.json()
+  }
 
   // ---- Free preview: trả về luôn, không cần check gì thêm ----
   if (lesson.is_free_preview) {
+    const videos = await fetchVideos()
     return jsonResponse({
       id: lesson.id,
-      course_id: lesson.course_id,
+      course_id: courseId,
       title: lesson.title,
-      youtube_video_id: lesson.youtube_video_id,
-      drive_file_id: lesson.drive_file_id,
+      document_folder_id: lesson.document_folder_id,
+      videos,
       has_access: true,
     })
   }
@@ -78,7 +95,7 @@ export async function onRequestGet(context) {
     return jsonResponse(
       {
         error: 'Vui lòng đăng nhập để xem bài học này.',
-        course_id: lesson.course_id,
+        course_id: courseId,
         has_access: false,
       },
       401
@@ -96,7 +113,7 @@ export async function onRequestGet(context) {
     return jsonResponse(
       {
         error: 'Phiên đăng nhập không hợp lệ.',
-        course_id: lesson.course_id,
+        course_id: courseId,
         has_access: false,
       },
       401
@@ -110,7 +127,7 @@ export async function onRequestGet(context) {
     return jsonResponse(
       {
         error: 'Không xác định được người dùng.',
-        course_id: lesson.course_id,
+        course_id: courseId,
         has_access: false,
       },
       401
@@ -118,7 +135,7 @@ export async function onRequestGet(context) {
   }
 
   const enrollRes = await fetch(
-    `${SUPABASE_URL}/rest/v1/enrollments?user_id=eq.${userId}&course_id=eq.${lesson.course_id}&select=id`,
+    `${SUPABASE_URL}/rest/v1/enrollments?user_id=eq.${userId}&course_id=eq.${courseId}&select=id`,
     {
       headers: {
         apikey: SUPABASE_SECRET_KEY,
@@ -138,19 +155,21 @@ export async function onRequestGet(context) {
     return jsonResponse(
       {
         error: 'Bạn chưa mua khoá học này. Vui lòng kích hoạt để xem.',
-        course_id: lesson.course_id,
+        course_id: courseId,
         has_access: false,
       },
       403
     )
   }
 
+  const videos = await fetchVideos()
+
   return jsonResponse({
     id: lesson.id,
-    course_id: lesson.course_id,
+    course_id: courseId,
     title: lesson.title,
-    youtube_video_id: lesson.youtube_video_id,
-    drive_file_id: lesson.drive_file_id,
+    document_folder_id: lesson.document_folder_id,
+    videos,
     has_access: true,
   })
 }
