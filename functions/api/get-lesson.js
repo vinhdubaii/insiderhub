@@ -4,10 +4,11 @@
 // Header: Authorization: Bearer <access_token> (tuỳ chọn - free preview không cần)
 //
 // Luồng xử lý:
-// 1. Query lesson theo id, join chapters để lấy course_id
+// 1. Query lesson theo id (KHÔNG dùng cú pháp join lồng của PostgREST,
+//    query lessons trước, sau đó query chapters riêng để lấy course_id
+//    -> tránh phụ thuộc cú pháp embed có thể lỗi tuỳ phiên bản)
 // 2. Nếu is_free_preview = true -> query kèm lesson_videos, trả về luôn
-// 3. Nếu không -> verify JWT, kiểm tra enrollments -> có thì trả (kèm videos),
-//    không thì chặn (403), vẫn kèm course_id để frontend biết dẫn link kích hoạt
+// 3. Nếu không -> verify JWT, kiểm tra enrollments
 //
 // Secret key mới chỉ gửi qua header "apikey", KHÔNG dùng Authorization: Bearer.
 
@@ -31,11 +32,11 @@ export async function onRequestGet(context) {
     return jsonResponse({ error: 'Thiếu tham số id bài học.' }, 400)
   }
 
-  // ---- Query lesson, join chapters để lấy course_id ----
+  // ---- Bước 1: Query lesson (không join) ----
   const lessonRes = await fetch(
     `${SUPABASE_URL}/rest/v1/lessons?id=eq.${encodeURIComponent(
       lessonId
-    )}&select=id,title,document_folder_id,is_free_preview,chapter_id,chapters(course_id)`,
+    )}&select=id,title,document_folder_id,is_free_preview,chapter_id`,
     {
       headers: {
         apikey: SUPABASE_SECRET_KEY,
@@ -46,7 +47,10 @@ export async function onRequestGet(context) {
   if (!lessonRes.ok) {
     const errText = await lessonRes.text()
     console.error('Lỗi query lesson:', lessonRes.status, errText)
-    return jsonResponse({ error: 'Lỗi khi tải bài học.' }, 500)
+    return jsonResponse(
+      { error: 'Lỗi khi tải bài học.', debug: errText },
+      500
+    )
   }
 
   const lessonRows = await lessonRes.json()
@@ -56,7 +60,30 @@ export async function onRequestGet(context) {
   }
 
   const lesson = lessonRows[0]
-  const courseId = lesson.chapters?.course_id || null
+
+  // ---- Bước 2: Query chapter riêng để lấy course_id ----
+  let courseId = null
+  if (lesson.chapter_id) {
+    const chapterRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/chapters?id=eq.${encodeURIComponent(
+        lesson.chapter_id
+      )}&select=course_id`,
+      {
+        headers: {
+          apikey: SUPABASE_SECRET_KEY,
+        },
+      }
+    )
+    if (chapterRes.ok) {
+      const chapterRows = await chapterRes.json()
+      if (chapterRows.length > 0) {
+        courseId = chapterRows[0].course_id
+      }
+    } else {
+      const errText = await chapterRes.text()
+      console.error('Lỗi query chapter:', chapterRes.status, errText)
+    }
+  }
 
   // Hàm phụ: query danh sách video con của bài học này
   async function fetchVideos() {
