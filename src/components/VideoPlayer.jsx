@@ -230,29 +230,6 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
       <div className="video-player__frame-wrapper" title={title}>
         <div ref={containerRef} />
 
-        {/* Khi video đang dừng, YouTube tự vẽ 1 card lớn (tiêu đề,
-            kênh, nút "Watch on YouTube") ngay trong iframe, không thể
-            tắt bằng playerVars. Phủ hẳn ảnh thumbnail + nút play riêng
-            lên trên để che hoàn toàn card đó. */}
-        {!isPlaying && (
-          <div
-            className="video-player__poster"
-            style={{
-              backgroundImage: `url(https://img.youtube.com/vi/${videoId}/hqdefault.jpg)`,
-            }}
-            onClick={togglePlay}
-          >
-            <button
-              type="button"
-              className="video-player__poster-play"
-              onClick={togglePlay}
-              aria-label="Phát video"
-            >
-              {icons.play}
-            </button>
-          </div>
-        )}
-
         {/* Overlay chặn click trực tiếp vào iframe YouTube,
             đảm bảo mọi tương tác đi qua control bar tự vẽ */}
         <div
