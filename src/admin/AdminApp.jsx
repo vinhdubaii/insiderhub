@@ -5,6 +5,7 @@ import Courses from './pages/Courses'
 import Chapters from './pages/Chapters'
 import Lessons from './pages/Lessons'
 import ActivationCodes from './pages/ActivationCodes'
+import Students from './pages/Students'
 
 function AdminApp() {
   return (
@@ -18,9 +19,7 @@ function AdminApp() {
             <Link to="/admin/chapters">Chương</Link>
             <Link to="/admin/lessons">Bài học</Link>
             <Link to="/admin/codes">Mã kích hoạt</Link>
-            {/* Sẽ thêm khi build xong:
-                <Link to="/admin/students">Học sinh</Link>
-            */}
+            <Link to="/admin/students">Học sinh</Link>
             <Link to="/">← Về trang chủ</Link>
           </nav>
         </aside>
@@ -32,6 +31,7 @@ function AdminApp() {
             <Route path="/chapters" element={<Chapters />} />
             <Route path="/lessons" element={<Lessons />} />
             <Route path="/codes" element={<ActivationCodes />} />
+            <Route path="/students" element={<Students />} />
           </Routes>
         </main>
       </div>
