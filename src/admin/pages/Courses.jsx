@@ -17,24 +17,35 @@ function Courses() {
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState(null)
+  const [loadError, setLoadError] = useState(null)
 
   async function loadCourses() {
     setLoading(true)
+    setLoadError(null)
+
     const session = await getCurrentSession()
-    // Dùng luôn client publishable key để đọc danh sách (đủ vì RLS cho phép
-    // xem khoá đã publish -- khoá draft/is_published=false sẽ không hiện ở đây
-    // với tài khoản thường; admin xem đủ cần function riêng sau này nếu cần)
-    const res = await fetch(
-      `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/courses?select=id,title,slug,price,is_published&order=created_at.desc`,
-      {
-        headers: {
-          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
-          Authorization: session ? `Bearer ${session.access_token}` : '',
-        },
+    if (!session) {
+      setLoadError('Phiên đăng nhập hết hạn.')
+      setLoading(false)
+      return
+    }
+
+    try {
+      const res = await fetch('/api/admin/list-courses', {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      })
+      const data = await res.json()
+
+      if (!res.ok) {
+        setLoadError(data.error || 'Không tải được danh sách khoá học.')
+      } else {
+        setCourses(data.courses)
       }
-    )
-    const data = await res.json()
-    setCourses(Array.isArray(data) ? data : [])
+    } catch (err) {
+      console.error('Lỗi tải danh sách khoá học:', err)
+      setLoadError('Có lỗi xảy ra, vui lòng thử lại.')
+    }
+
     setLoading(false)
   }
 
@@ -184,6 +195,8 @@ function Courses() {
       <h2>Danh sách khoá học</h2>
       {loading ? (
         <p>Đang tải...</p>
+      ) : loadError ? (
+        <p className="error-text">{loadError}</p>
       ) : (
         <table className="admin-table">
           <thead>
