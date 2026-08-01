@@ -3,12 +3,11 @@ import Home from './pages/Home'
 import Login from './pages/Login'
 import Activate from './pages/Activate'
 import Lesson from './pages/Lesson'
+import CourseDetail from './pages/CourseDetail'
 
 // ============================================
 // PLACEHOLDER: các trang này sẽ được thay bằng
 // component thật ở các bước tiếp theo.
-// Xoá phần placeholder tương ứng khi đã tạo file thật
-// trong src/pages/ hoặc src/admin/
 // ============================================
 
 function Placeholder({ name }) {
@@ -26,10 +25,6 @@ function Placeholder({ name }) {
       </nav>
     </div>
   )
-}
-
-function CourseDetail() {
-  return <Placeholder name="CourseDetail (chi tiết khoá học)" />
 }
 
 function MyCourses() {
