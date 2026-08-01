@@ -5,32 +5,7 @@ import Activate from './pages/Activate'
 import Lesson from './pages/Lesson'
 import CourseDetail from './pages/CourseDetail'
 import MyCourses from './pages/MyCourses'
-
-// ============================================
-// PLACEHOLDER: các trang này sẽ được thay bằng
-// component thật ở các bước tiếp theo.
-// ============================================
-
-function Placeholder({ name }) {
-  return (
-    <div style={{ padding: '40px', fontFamily: 'sans-serif' }}>
-      <h2>Trang: {name}</h2>
-      <p>Placeholder — chưa build component thật.</p>
-      <nav style={{ marginTop: '20px', display: 'flex', gap: '12px' }}>
-        <Link to="/">Home</Link>
-        <Link to="/khoa-hoc/toan-12-on-thi-thptqg">Course Detail (test)</Link>
-        <Link to="/kich-hoat">Kích hoạt</Link>
-        <Link to="/dang-nhap">Đăng nhập</Link>
-        <Link to="/khoa-hoc-cua-toi">Khoá học của tôi</Link>
-        <Link to="/admin">Admin</Link>
-      </nav>
-    </div>
-  )
-}
-
-function AdminApp() {
-  return <Placeholder name="AdminApp (trang quản trị)" />
-}
+import AdminApp from './admin/AdminApp'
 
 function NotFound() {
   return (
@@ -56,7 +31,7 @@ function App() {
         <Route path="/dang-nhap" element={<Login />} />
         <Route path="/khoa-hoc-cua-toi" element={<MyCourses />} />
 
-        {/* Trang admin — tách riêng nhánh /admin/* */}
+        {/* Trang admin — tách riêng nhánh /admin/*, tự routing bên trong AdminApp */}
         <Route path="/admin/*" element={<AdminApp />} />
 
         {/* 404 */}
