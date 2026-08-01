@@ -3,6 +3,7 @@ import AdminGuard from './components/AdminGuard'
 import Dashboard from './pages/Dashboard'
 import Courses from './pages/Courses'
 import Chapters from './pages/Chapters'
+import Lessons from './pages/Lessons'
 
 function AdminApp() {
   return (
@@ -14,8 +15,8 @@ function AdminApp() {
             <Link to="/admin">Dashboard</Link>
             <Link to="/admin/courses">Khoá học</Link>
             <Link to="/admin/chapters">Chương</Link>
+            <Link to="/admin/lessons">Bài học</Link>
             {/* Sẽ thêm khi build xong:
-                <Link to="/admin/lessons">Bài học</Link>
                 <Link to="/admin/codes">Mã kích hoạt</Link>
                 <Link to="/admin/students">Học sinh</Link>
             */}
@@ -28,6 +29,7 @@ function AdminApp() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/courses" element={<Courses />} />
             <Route path="/chapters" element={<Chapters />} />
+            <Route path="/lessons" element={<Lessons />} />
           </Routes>
         </main>
       </div>
