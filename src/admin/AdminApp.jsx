@@ -2,11 +2,8 @@ import { Routes, Route, Link } from 'react-router-dom'
 import AdminGuard from './components/AdminGuard'
 import Dashboard from './pages/Dashboard'
 import Courses from './pages/Courses'
+import Chapters from './pages/Chapters'
 
-/**
- * Layout + routing cho toàn bộ nhánh /admin/*.
- * Mọi route con đều nằm trong AdminGuard -> tự động bị chặn nếu không có quyền.
- */
 function AdminApp() {
   return (
     <AdminGuard>
@@ -16,7 +13,8 @@ function AdminApp() {
           <nav>
             <Link to="/admin">Dashboard</Link>
             <Link to="/admin/courses">Khoá học</Link>
-            {/* Các mục sau sẽ thêm khi build xong trang tương ứng:
+            <Link to="/admin/chapters">Chương</Link>
+            {/* Sẽ thêm khi build xong:
                 <Link to="/admin/lessons">Bài học</Link>
                 <Link to="/admin/codes">Mã kích hoạt</Link>
                 <Link to="/admin/students">Học sinh</Link>
@@ -29,6 +27,7 @@ function AdminApp() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/courses" element={<Courses />} />
+            <Route path="/chapters" element={<Chapters />} />
           </Routes>
         </main>
       </div>
