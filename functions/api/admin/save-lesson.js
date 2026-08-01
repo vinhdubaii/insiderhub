@@ -36,18 +36,36 @@ export async function onRequestPost(context) {
 
   const documentFolderId = parseDriveFolderId(document_folder_url)
 
+  const headers = {
+    apikey: SUPABASE_SECRET_KEY,
+    'Content-Type': 'application/json',
+    Prefer: 'return=representation',
+  }
+
+  // Bảng lessons yêu cầu course_id (NOT NULL) -> tra từ chapter_id
+  const chapterRes = await fetch(
+    `${SUPABASE_URL}/rest/v1/chapters?id=eq.${chapter_id}&select=course_id`,
+    { headers: { apikey: SUPABASE_SECRET_KEY } }
+  )
+
+  if (!chapterRes.ok) {
+    return jsonResponse({ error: 'Không thể xác định khoá học của chương này.' }, 500)
+  }
+
+  const chapterRows = await chapterRes.json()
+  if (chapterRows.length === 0) {
+    return jsonResponse({ error: 'Chương không tồn tại.' }, 400)
+  }
+
+  const course_id = chapterRows[0].course_id
+
   const payload = {
+    course_id,
     chapter_id,
     title,
     order_index: order_index ?? 0,
     is_free_preview: !!is_free_preview,
     document_folder_id: documentFolderId,
-  }
-
-  const headers = {
-    apikey: SUPABASE_SECRET_KEY,
-    'Content-Type': 'application/json',
-    Prefer: 'return=representation',
   }
 
   let res
