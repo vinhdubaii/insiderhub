@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
+import Navbar from './components/Navbar'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Activate from './pages/Activate'
@@ -9,33 +10,59 @@ import AdminApp from './admin/AdminApp'
 
 function NotFound() {
   return (
-    <div style={{ padding: '40px', fontFamily: 'sans-serif' }}>
+    <div className="page-container">
       <h2>404 — Không tìm thấy trang</h2>
       <Link to="/">Về trang chủ</Link>
     </div>
   )
 }
 
-// ============================================
-// APP: định nghĩa toàn bộ route của web
-// ============================================
+// Layout dùng cho toàn bộ trang học sinh: có Navbar ở trên cùng.
+// Trang Admin KHÔNG dùng layout này vì đã có sidebar riêng.
+function StudentLayout({ children }) {
+  return (
+    <>
+      <Navbar />
+      {children}
+    </>
+  )
+}
+
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Trang học sinh */}
-        <Route path="/" element={<Home />} />
-        <Route path="/khoa-hoc/:slug" element={<CourseDetail />} />
-        <Route path="/bai-hoc/:lessonId" element={<Lesson />} />
-        <Route path="/kich-hoat" element={<Activate />} />
-        <Route path="/dang-nhap" element={<Login />} />
-        <Route path="/khoa-hoc-cua-toi" element={<MyCourses />} />
+        {/* Trang học sinh — đều bọc trong StudentLayout để có Navbar */}
+        <Route path="/" element={<StudentLayout><Home /></StudentLayout>} />
+        <Route
+          path="/khoa-hoc/:slug"
+          element={<StudentLayout><CourseDetail /></StudentLayout>}
+        />
+        <Route
+          path="/bai-hoc/:lessonId"
+          element={<StudentLayout><Lesson /></StudentLayout>}
+        />
+        <Route
+          path="/kich-hoat"
+          element={<StudentLayout><Activate /></StudentLayout>}
+        />
+        <Route
+          path="/dang-nhap"
+          element={<StudentLayout><Login /></StudentLayout>}
+        />
+        <Route
+          path="/khoa-hoc-cua-toi"
+          element={<StudentLayout><MyCourses /></StudentLayout>}
+        />
 
-        {/* Trang admin — tách riêng nhánh /admin/*, tự routing bên trong AdminApp */}
+        {/* Trang admin — có sidebar riêng, không dùng Navbar */}
         <Route path="/admin/*" element={<AdminApp />} />
 
         {/* 404 */}
-        <Route path="*" element={<NotFound />} />
+        <Route
+          path="*"
+          element={<StudentLayout><NotFound /></StudentLayout>}
+        />
       </Routes>
     </BrowserRouter>
   )
