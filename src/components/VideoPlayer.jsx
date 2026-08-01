@@ -1,13 +1,184 @@
+import { useEffect, useRef, useState } from 'react'
+import { loadYoutubeApi } from '../lib/loadYoutubeApi'
+
+// Icon SVG inline cho control bar
+const icons = {
+  play: (
+    <svg viewBox="0 0 24 24" fill="currentColor">
+      <path d="M8 5v14l11-7Z" />
+    </svg>
+  ),
+  pause: (
+    <svg viewBox="0 0 24 24" fill="currentColor">
+      <path d="M7 5h4v14H7zM13 5h4v14h-4z" />
+    </svg>
+  ),
+  volumeOn: (
+    <svg viewBox="0 0 24 24" fill="currentColor">
+      <path d="M4 9v6h4l5 5V4L8 9H4Zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Z" />
+    </svg>
+  ),
+  volumeOff: (
+    <svg viewBox="0 0 24 24" fill="currentColor">
+      <path d="M4 9v6h4l5 5V4L8 9H4Zm14.5 3 2.5-2.5-1-1L18 10l-2-2-1 1 2 2-2 2 1 1 2-2 2 2 1-1-2-2Z" />
+    </svg>
+  ),
+  fullscreen: (
+    <svg viewBox="0 0 24 24" fill="currentColor">
+      <path d="M4 9V4h5v2H6v3H4Zm11-5h5v5h-2V6h-3V4ZM4 15h2v3h3v2H4v-5Zm13 3v-3h2v5h-5v-2h3Z" />
+    </svg>
+  ),
+}
+
+function formatTime(seconds) {
+  if (!isFinite(seconds) || seconds < 0) return '0:00'
+  const m = Math.floor(seconds / 60)
+  const s = Math.floor(seconds % 60)
+  return `${m}:${s.toString().padStart(2, '0')}`
+}
+
 /**
- * Nhúng đúng 1 video YouTube (Unlisted) tại 1 thời điểm.
- * Không dùng playlist -> không hiện UI danh sách của YouTube,
- * danh sách video con do web tự vẽ (xem VideoList.jsx).
+ * Custom video player nhúng YouTube qua IFrame Player API.
+ * Ẩn hoàn toàn control bar gốc của YouTube, tự vẽ control riêng.
+ * Lưu ý: YouTube bắt buộc giữ 1 logo nhỏ góc dưới phải khi dừng
+ * (yêu cầu điều khoản dịch vụ, không thể ẩn hợp lệ).
  *
  * props:
  *   - videoId: string
  *   - title: string (accessibility)
  */
 function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
+  const containerRef = useRef(null)
+  const playerRef = useRef(null)
+  const intervalRef = useRef(null)
+
+  const [ready, setReady] = useState(false)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [muted, setMuted] = useState(false)
+  const [volume, setVolume] = useState(100)
+
+  // Khởi tạo player 1 lần khi component mount
+  useEffect(() => {
+    let cancelled = false
+
+    loadYoutubeApi().then((YT) => {
+      if (cancelled || !containerRef.current) return
+
+      playerRef.current = new YT.Player(containerRef.current, {
+        videoId,
+        playerVars: {
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          modestbranding: 1,
+          rel: 0,
+          iv_load_policy: 3,
+          origin: window.location.origin,
+        },
+        events: {
+          onReady: (e) => {
+            setReady(true)
+            setDuration(e.target.getDuration())
+          },
+          onStateChange: (e) => {
+            setIsPlaying(e.data === YT.PlayerState.PLAYING)
+            if (e.data === YT.PlayerState.PLAYING) {
+              setDuration(e.target.getDuration())
+            }
+          },
+        },
+      })
+    })
+
+    return () => {
+      cancelled = true
+      if (intervalRef.current) clearInterval(intervalRef.current)
+      if (playerRef.current && playerRef.current.destroy) {
+        playerRef.current.destroy()
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Đổi video khi videoId thay đổi (không tạo lại player, chỉ load video mới)
+  useEffect(() => {
+    if (ready && playerRef.current && playerRef.current.loadVideoById) {
+      playerRef.current.loadVideoById(videoId)
+      setCurrentTime(0)
+    }
+  }, [videoId, ready])
+
+  // Cập nhật thời gian hiện tại mỗi 250ms khi đang phát
+  useEffect(() => {
+    if (isPlaying) {
+      intervalRef.current = setInterval(() => {
+        if (playerRef.current && playerRef.current.getCurrentTime) {
+          setCurrentTime(playerRef.current.getCurrentTime())
+        }
+      }, 250)
+    } else if (intervalRef.current) {
+      clearInterval(intervalRef.current)
+    }
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current)
+    }
+  }, [isPlaying])
+
+  function togglePlay() {
+    if (!playerRef.current) return
+    if (isPlaying) {
+      playerRef.current.pauseVideo()
+    } else {
+      playerRef.current.playVideo()
+    }
+  }
+
+  function toggleMute() {
+    if (!playerRef.current) return
+    if (muted) {
+      playerRef.current.unMute()
+      setMuted(false)
+    } else {
+      playerRef.current.mute()
+      setMuted(true)
+    }
+  }
+
+  function handleVolumeChange(e) {
+    const value = Number(e.target.value)
+    setVolume(value)
+    if (playerRef.current) {
+      playerRef.current.setVolume(value)
+      if (value === 0) {
+        setMuted(true)
+      } else if (muted) {
+        playerRef.current.unMute()
+        setMuted(false)
+      }
+    }
+  }
+
+  function handleSeek(e) {
+    if (!playerRef.current || !duration) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    const ratio = (e.clientX - rect.left) / rect.width
+    const seekTime = ratio * duration
+    playerRef.current.seekTo(seekTime, true)
+    setCurrentTime(seekTime)
+  }
+
+  function toggleFullscreen() {
+    const wrapper = containerRef.current?.parentElement
+    if (!wrapper) return
+    if (!document.fullscreenElement) {
+      wrapper.requestFullscreen?.()
+    } else {
+      document.exitFullscreen?.()
+    }
+  }
+
   if (!videoId) {
     return (
       <div className="video-player video-player--empty">
@@ -16,19 +187,57 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
     )
   }
 
-  const embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&modestbranding=1`
+  const progressPercent = duration ? (currentTime / duration) * 100 : 0
 
   return (
     <div className="video-player">
-      <div className="video-player__frame-wrapper">
-        <iframe
-          key={videoId}
-          src={embedUrl}
-          title={title}
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
-          frameBorder="0"
+      <div className="video-player__frame-wrapper" title={title}>
+        <div ref={containerRef} />
+
+        {/* Overlay chặn click trực tiếp vào iframe YouTube,
+            đảm bảo mọi tương tác đi qua control bar tự vẽ */}
+        <div
+          className="video-player__click-overlay"
+          onClick={togglePlay}
         />
+      </div>
+
+      <div className="video-player__controls">
+        <button type="button" onClick={togglePlay} className="video-player__btn">
+          {isPlaying ? icons.pause : icons.play}
+        </button>
+
+        <span className="video-player__time">{formatTime(currentTime)}</span>
+
+        <div className="video-player__seekbar" onClick={handleSeek}>
+          <div
+            className="video-player__seekbar-fill"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+
+        <span className="video-player__time">{formatTime(duration)}</span>
+
+        <button type="button" onClick={toggleMute} className="video-player__btn">
+          {muted || volume === 0 ? icons.volumeOff : icons.volumeOn}
+        </button>
+
+        <input
+          type="range"
+          min="0"
+          max="100"
+          value={muted ? 0 : volume}
+          onChange={handleVolumeChange}
+          className="video-player__volume-slider"
+        />
+
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          className="video-player__btn"
+        >
+          {icons.fullscreen}
+        </button>
       </div>
     </div>
   )

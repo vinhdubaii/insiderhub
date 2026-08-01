@@ -187,7 +187,7 @@ code {
 .navbar__links {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 32px;
 }
 
 .navbar__link {
@@ -206,8 +206,8 @@ code {
 }
 
 .navbar__link svg {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
 }
 
 .navbar__user {
@@ -366,7 +366,7 @@ code {
   display: inline-block;
 }
 
-/* Video Player */
+/* Video Player (custom, dùng YouTube IFrame API) */
 .video-player {
   background-color: #000;
   border-radius: var(--radius);
@@ -379,6 +379,7 @@ code {
   aspect-ratio: 16 / 9;
 }
 
+.video-player__frame-wrapper > div:first-child,
 .video-player__frame-wrapper iframe {
   position: absolute;
   top: 0;
@@ -388,12 +389,85 @@ code {
   border: none;
 }
 
+/* Overlay trong suốt chặn click trực tiếp vào iframe YouTube gốc,
+   ép mọi tương tác đi qua nút play/pause tự vẽ bên dưới */
+.video-player__click-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  z-index: 1;
+}
+
 .video-player--empty {
   aspect-ratio: 16 / 9;
   display: flex;
   align-items: center;
   justify-content: center;
   background-color: var(--bg-secondary);
+}
+
+/* Control bar tự vẽ */
+.video-player__controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background-color: #000000;
+}
+
+.video-player__btn {
+  background: none;
+  border: none;
+  padding: 4px;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.video-player__btn:hover {
+  opacity: 0.7;
+  background: none;
+}
+
+.video-player__btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.video-player__time {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  min-width: 38px;
+}
+
+.video-player__seekbar {
+  flex: 1;
+  height: 5px;
+  background-color: var(--border-color);
+  border-radius: 3px;
+  cursor: pointer;
+  position: relative;
+}
+
+.video-player__seekbar-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background-color: var(--text-primary);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.video-player__volume-slider {
+  width: 70px;
+  accent-color: var(--text-primary);
 }
 
 /* Video List */
