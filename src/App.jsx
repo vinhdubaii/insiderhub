@@ -4,6 +4,7 @@ import Login from './pages/Login'
 import Activate from './pages/Activate'
 import Lesson from './pages/Lesson'
 import CourseDetail from './pages/CourseDetail'
+import MyCourses from './pages/MyCourses'
 
 // ============================================
 // PLACEHOLDER: các trang này sẽ được thay bằng
@@ -25,10 +26,6 @@ function Placeholder({ name }) {
       </nav>
     </div>
   )
-}
-
-function MyCourses() {
-  return <Placeholder name="MyCourses (khoá học của tôi)" />
 }
 
 function AdminApp() {
