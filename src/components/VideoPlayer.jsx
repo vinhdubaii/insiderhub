@@ -28,6 +28,11 @@ const icons = {
       <path d="M4 9V4h5v2H6v3H4Zm11-5h5v5h-2V6h-3V4ZM4 15h2v3h3v2H4v-5Zm13 3v-3h2v5h-5v-2h3Z" />
     </svg>
   ),
+  fullscreenExit: (
+    <svg viewBox="0 0 24 24" fill="currentColor">
+      <path d="M9 4h-2v3H4v2h5V4Zm6 0v5h5V7h-3V4h-2ZM4 15v2h3v3h2v-5H4Zm11 5h2v-3h3v-2h-5v5Z" />
+    </svg>
+  ),
 }
 
 function formatTime(seconds) {
@@ -51,6 +56,12 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
   const containerRef = useRef(null)
   const playerRef = useRef(null)
   const intervalRef = useRef(null)
+  // Ref riêng gắn vào phần tử ngoài cùng (.video-player), ổn định trong DOM.
+  // Không dùng containerRef cho việc này vì YouTube IFrame API sẽ THAY THẾ
+  // hẳn div đó bằng 1 <iframe> mới -> containerRef.current sau đó trỏ tới
+  // node cũ đã bị gỡ khỏi trang, .parentElement trả về null.
+  const playerWrapperRef = useRef(null)
+  const [isFullscreen, setIsFullscreen] = useState(false)
 
   const [ready, setReady] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -169,13 +180,35 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
     setCurrentTime(seekTime)
   }
 
+  // Theo dõi trạng thái fullscreen thật (kể cả khi người dùng thoát
+  // bằng phím Esc thay vì bấm lại nút) để icon/nút luôn đúng trạng thái.
+  useEffect(() => {
+    function handleFullscreenChange() {
+      setIsFullscreen(!!document.fullscreenElement)
+    }
+    document.addEventListener('fullscreenchange', handleFullscreenChange)
+    return () =>
+      document.removeEventListener('fullscreenchange', handleFullscreenChange)
+  }, [])
+
   function toggleFullscreen() {
-    const wrapper = containerRef.current?.parentElement
+    const wrapper = playerWrapperRef.current
     if (!wrapper) return
+
     if (!document.fullscreenElement) {
-      wrapper.requestFullscreen?.()
+      const request =
+        wrapper.requestFullscreen ||
+        wrapper.webkitRequestFullscreen || // Safari cũ
+        wrapper.msRequestFullscreen // IE/Edge cũ
+      request?.call(wrapper).catch((err) => {
+        console.error('Không thể vào chế độ toàn màn hình:', err)
+      })
     } else {
-      document.exitFullscreen?.()
+      const exit =
+        document.exitFullscreen ||
+        document.webkitExitFullscreen ||
+        document.msExitFullscreen
+      exit?.call(document)
     }
   }
 
@@ -190,9 +223,35 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
   const progressPercent = duration ? (currentTime / duration) * 100 : 0
 
   return (
-    <div className="video-player">
+    <div
+      className={`video-player${isFullscreen ? ' video-player--fullscreen' : ''}`}
+      ref={playerWrapperRef}
+    >
       <div className="video-player__frame-wrapper" title={title}>
         <div ref={containerRef} />
+
+        {/* Khi video đang dừng, YouTube tự vẽ 1 card lớn (tiêu đề,
+            kênh, nút "Watch on YouTube") ngay trong iframe, không thể
+            tắt bằng playerVars. Phủ hẳn ảnh thumbnail + nút play riêng
+            lên trên để che hoàn toàn card đó. */}
+        {!isPlaying && (
+          <div
+            className="video-player__poster"
+            style={{
+              backgroundImage: `url(https://img.youtube.com/vi/${videoId}/hqdefault.jpg)`,
+            }}
+            onClick={togglePlay}
+          >
+            <button
+              type="button"
+              className="video-player__poster-play"
+              onClick={togglePlay}
+              aria-label="Phát video"
+            >
+              {icons.play}
+            </button>
+          </div>
+        )}
 
         {/* Overlay chặn click trực tiếp vào iframe YouTube,
             đảm bảo mọi tương tác đi qua control bar tự vẽ */}
@@ -229,14 +288,20 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
           value={muted ? 0 : volume}
           onChange={handleVolumeChange}
           className="video-player__volume-slider"
+          style={{
+            background: `linear-gradient(to right, var(--text-primary) ${
+              muted ? 0 : volume
+            }%, var(--border-color) ${muted ? 0 : volume}%)`,
+          }}
         />
 
         <button
           type="button"
           onClick={toggleFullscreen}
           className="video-player__btn"
+          aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
         >
-          {icons.fullscreen}
+          {isFullscreen ? icons.fullscreenExit : icons.fullscreen}
         </button>
       </div>
     </div>
