@@ -200,6 +200,10 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
   // KHÔNG dùng input[type=range] vì input gốc gây nhiều lỗi vặt khi
   // style lại (đặc biệt là xoay dọc) và khó style fill đồng bộ UI.
   function handleVolumeDragStart(e) {
+    // Chặn sự kiện lan lên tới document ngay tại gốc - đảm bảo listener
+    // "bấm ra ngoài thì đóng popup" không bao giờ nhận được sự kiện này,
+    // bất kể thứ tự thực thi giữa React và native listener ra sao.
+    e.stopPropagation()
     isDraggingVolumeRef.current = true
     const clientY = e.touches ? e.touches[0].clientY : e.clientY
     applyVolume(volumeFromClientY(clientY))
@@ -314,7 +318,11 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
 
         <div className="video-player__volume-wrapper" ref={volumeWrapperRef}>
           {showVolumeSlider && (
-            <div className="video-player__volume-popup">
+            <div
+              className="video-player__volume-popup"
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+            >
               <span className="video-player__volume-percent">
                 {muted ? 0 : volume}%
               </span>
