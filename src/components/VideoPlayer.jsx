@@ -71,6 +71,7 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
   const [volume, setVolume] = useState(100)
   const [showVolumeSlider, setShowVolumeSlider] = useState(false)
   const volumeWrapperRef = useRef(null)
+  const volumeTrackRef = useRef(null)
 
   // Khởi tạo player 1 lần khi component mount
   useEffect(() => {
@@ -163,18 +164,55 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
     }
   }
 
-  function handleVolumeChange(e) {
-    const value = Number(e.target.value)
-    setVolume(value)
+  // Áp giá trị âm lượng mới (0-100) vào player + state
+  function applyVolume(value) {
+    const clamped = Math.min(100, Math.max(0, value))
+    setVolume(clamped)
     if (playerRef.current) {
-      playerRef.current.setVolume(value)
-      if (value === 0) {
+      playerRef.current.setVolume(clamped)
+      if (clamped === 0) {
         setMuted(true)
       } else if (muted) {
         playerRef.current.unMute()
         setMuted(false)
       }
     }
+  }
+
+  // Tính % âm lượng theo vị trí Y trên track (đáy = 0%, đỉnh = 100%)
+  function volumeFromClientY(clientY) {
+    const track = volumeTrackRef.current
+    if (!track) return 0
+    const rect = track.getBoundingClientRect()
+    const ratio = (rect.bottom - clientY) / rect.height
+    return Math.round(Math.min(1, Math.max(0, ratio)) * 100)
+  }
+
+  // Custom kéo dọc bằng div thuần (mousemove/touchmove ở cấp document),
+  // KHÔNG dùng input[type=range] xoay bằng CSS transform vì vùng nhận
+  // click/kéo thật sự của input gốc không xoay theo ở nhiều trình duyệt,
+  // khiến người dùng bấm đúng chỗ hiển thị nhưng bị hiểu là "bấm ra ngoài".
+  function handleVolumeDragStart(e) {
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY
+    applyVolume(volumeFromClientY(clientY))
+
+    function handleMove(moveEvent) {
+      const y = moveEvent.touches
+        ? moveEvent.touches[0].clientY
+        : moveEvent.clientY
+      applyVolume(volumeFromClientY(y))
+    }
+    function handleEnd() {
+      document.removeEventListener('mousemove', handleMove)
+      document.removeEventListener('mouseup', handleEnd)
+      document.removeEventListener('touchmove', handleMove)
+      document.removeEventListener('touchend', handleEnd)
+    }
+
+    document.addEventListener('mousemove', handleMove)
+    document.addEventListener('mouseup', handleEnd)
+    document.addEventListener('touchmove', handleMove, { passive: false })
+    document.addEventListener('touchend', handleEnd)
   }
 
   function handleSeek(e) {
@@ -263,19 +301,21 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
         <div className="video-player__volume-wrapper" ref={volumeWrapperRef}>
           {showVolumeSlider && (
             <div className="video-player__volume-popup">
-              <input
-                type="range"
-                min="0"
-                max="100"
-                value={muted ? 0 : volume}
-                onChange={handleVolumeChange}
-                className="video-player__volume-slider"
-                style={{
-                  background: `linear-gradient(to right, var(--text-primary) ${
-                    muted ? 0 : volume
-                  }%, var(--border-color) ${muted ? 0 : volume}%)`,
-                }}
-              />
+              <div
+                className="video-player__volume-track"
+                ref={volumeTrackRef}
+                onMouseDown={handleVolumeDragStart}
+                onTouchStart={handleVolumeDragStart}
+              >
+                <div
+                  className="video-player__volume-fill"
+                  style={{ height: `${muted ? 0 : volume}%` }}
+                />
+                <div
+                  className="video-player__volume-thumb"
+                  style={{ bottom: `${muted ? 0 : volume}%` }}
+                />
+              </div>
             </div>
           )}
           <button

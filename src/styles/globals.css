@@ -502,55 +502,39 @@ code {
   border-radius: 6px;
 }
 
-.video-player__volume-slider {
-  /* Input range gốc nằm ngang, xoay 90 độ để hiển thị dạng dọc.
-     Layout box vẫn giữ kích thước ngang gốc (width x height) nên
-     dùng flex center ở popup để canh giữa đúng sau khi xoay. */
-  width: 80px;
-  height: 3px;
-  transform: rotate(-90deg);
+.video-player__volume-track {
+  position: relative;
+  width: 4px;
+  height: 90px;
   border-radius: 3px;
+  background-color: var(--border-color);
   cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-  outline: none;
+  /* Vùng đệm 2 bên rộng hơn track hiển thị, giúp dễ bấm/kéo trúng
+     hơn mà không cần làm track dày hẳn (mất thẩm mỹ) */
+  padding: 0 10px;
+  background-clip: content-box;
+  touch-action: none;
 }
 
-/* Track: để trong suốt vì màu fill đã được set qua inline style
-   background trên chính thẻ input (linear-gradient theo %) */
-.video-player__volume-slider::-webkit-slider-runnable-track {
-  height: 3px;
-  border-radius: 3px;
-  background: transparent;
-}
-.video-player__volume-slider::-moz-range-track {
-  height: 3px;
-  border-radius: 3px;
-  background: transparent;
-}
-.video-player__volume-slider::-moz-range-progress {
-  height: 3px;
+.video-player__volume-fill {
+  position: absolute;
+  bottom: 0;
+  left: 10px;
+  width: 4px;
   border-radius: 3px;
   background-color: var(--text-primary);
+  pointer-events: none;
 }
 
-.video-player__volume-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 10px;
-  height: 10px;
+.video-player__volume-thumb {
+  position: absolute;
+  left: 50%;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background-color: var(--text-primary);
-  margin-top: -3.5px; /* căn giữa thumb theo track cao 3px */
-  cursor: pointer;
-}
-.video-player__volume-slider::-moz-range-thumb {
-  width: 10px;
-  height: 10px;
-  border: none;
-  border-radius: 50%;
-  background-color: var(--text-primary);
-  cursor: pointer;
+  transform: translate(-50%, 50%);
+  pointer-events: none;
 }
 
 /* Video List */
