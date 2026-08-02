@@ -493,35 +493,38 @@ code {
   bottom: calc(100% + 10px);
   left: 50%;
   transform: translateX(-50%);
-  height: 110px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 10px 8px;
+  gap: 8px;
+  padding: 12px 10px;
   background-color: rgba(0, 0, 0, 0.85);
-  border-radius: 6px;
+  border-radius: 8px;
+}
+
+.video-player__volume-percent {
+  font-size: 11px;
+  color: #fff;
+  user-select: none;
 }
 
 .video-player__volume-track {
   position: relative;
-  width: 4px;
+  /* Làm dày hơn bản trước (4px -> 8px) để dễ bấm/kéo trúng hơn */
+  width: 8px;
   height: 90px;
-  border-radius: 3px;
+  border-radius: 4px;
   background-color: var(--border-color);
   cursor: pointer;
-  /* Vùng đệm 2 bên rộng hơn track hiển thị, giúp dễ bấm/kéo trúng
-     hơn mà không cần làm track dày hẳn (mất thẩm mỹ) */
-  padding: 0 10px;
-  background-clip: content-box;
   touch-action: none;
 }
 
 .video-player__volume-fill {
   position: absolute;
   bottom: 0;
-  left: 10px;
-  width: 4px;
-  border-radius: 3px;
+  left: 0;
+  width: 8px;
+  border-radius: 4px;
   background-color: var(--text-primary);
   pointer-events: none;
 }
@@ -529,8 +532,8 @@ code {
 .video-player__volume-thumb {
   position: absolute;
   left: 50%;
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   background-color: var(--text-primary);
   transform: translate(-50%, 50%);

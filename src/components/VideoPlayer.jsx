@@ -72,6 +72,9 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
   const [showVolumeSlider, setShowVolumeSlider] = useState(false)
   const volumeWrapperRef = useRef(null)
   const volumeTrackRef = useRef(null)
+  // Cờ đánh dấu đang kéo thanh volume dở tay. Dùng ref (không phải state)
+  // vì cần đọc giá trị mới nhất ngay trong event handler, không chờ re-render.
+  const isDraggingVolumeRef = useRef(false)
 
   // Khởi tạo player 1 lần khi component mount
   useEffect(() => {
@@ -140,10 +143,15 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
     }
   }, [isPlaying])
 
-  // Bấm ra ngoài khu vực icon loa + thanh volume dọc thì tự đóng popup
+  // Bấm ra ngoài khu vực icon loa + popup volume thì tự đóng.
+  // Bỏ qua hoàn toàn nếu đang trong lúc kéo (isDraggingVolumeRef) -
+  // đây chính là chỗ gây lỗi "kéo là mất" ở bản trước: mousedown lúc
+  // bắt đầu kéo (hoặc mouseup lúc thả tay ra ngoài track) bị hiểu
+  // nhầm thành "bấm ra ngoài" và tự đóng popup giữa chừng.
   useEffect(() => {
     if (!showVolumeSlider) return
     function handleClickOutside(e) {
+      if (isDraggingVolumeRef.current) return
       if (
         volumeWrapperRef.current &&
         !volumeWrapperRef.current.contains(e.target)
@@ -179,7 +187,7 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
     }
   }
 
-  // Tính % âm lượng theo vị trí Y trên track (đáy = 0%, đỉnh = 100%)
+  // Tính % âm lượng theo vị trí Y trên track dọc (đáy = 0%, đỉnh = 100%)
   function volumeFromClientY(clientY) {
     const track = volumeTrackRef.current
     if (!track) return 0
@@ -188,11 +196,11 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
     return Math.round(Math.min(1, Math.max(0, ratio)) * 100)
   }
 
-  // Custom kéo dọc bằng div thuần (mousemove/touchmove ở cấp document),
-  // KHÔNG dùng input[type=range] xoay bằng CSS transform vì vùng nhận
-  // click/kéo thật sự của input gốc không xoay theo ở nhiều trình duyệt,
-  // khiến người dùng bấm đúng chỗ hiển thị nhưng bị hiểu là "bấm ra ngoài".
+  // Custom kéo bằng div thuần (mousemove/touchmove ở cấp document),
+  // KHÔNG dùng input[type=range] vì input gốc gây nhiều lỗi vặt khi
+  // style lại (đặc biệt là xoay dọc) và khó style fill đồng bộ UI.
   function handleVolumeDragStart(e) {
+    isDraggingVolumeRef.current = true
     const clientY = e.touches ? e.touches[0].clientY : e.clientY
     applyVolume(volumeFromClientY(clientY))
 
@@ -207,6 +215,12 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
       document.removeEventListener('mouseup', handleEnd)
       document.removeEventListener('touchmove', handleMove)
       document.removeEventListener('touchend', handleEnd)
+      // Đợi 1 nhịp trước khi tắt cờ, để chặn luôn cả sự kiện "click"
+      // phát sinh ngay sau mouseup của cùng thao tác kéo (không để nó
+      // bị hiểu nhầm là 1 lần bấm-ra-ngoài mới, làm đóng popup oan).
+      setTimeout(() => {
+        isDraggingVolumeRef.current = false
+      }, 0)
     }
 
     document.addEventListener('mousemove', handleMove)
@@ -301,6 +315,9 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
         <div className="video-player__volume-wrapper" ref={volumeWrapperRef}>
           {showVolumeSlider && (
             <div className="video-player__volume-popup">
+              <span className="video-player__volume-percent">
+                {muted ? 0 : volume}%
+              </span>
               <div
                 className="video-player__volume-track"
                 ref={volumeTrackRef}
