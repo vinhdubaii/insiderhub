@@ -482,13 +482,35 @@ code {
   pointer-events: none;
 }
 
+.video-player__volume-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.video-player__volume-popup {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  height: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 8px;
+  background-color: rgba(0, 0, 0, 0.85);
+  border-radius: 6px;
+}
+
 .video-player__volume-slider {
-  width: 70px;
+  /* Input range gốc nằm ngang, xoay 90 độ để hiển thị dạng dọc.
+     Layout box vẫn giữ kích thước ngang gốc (width x height) nên
+     dùng flex center ở popup để canh giữa đúng sau khi xoay. */
+  width: 80px;
   height: 3px;
+  transform: rotate(-90deg);
   border-radius: 3px;
   cursor: pointer;
-  /* Tắt track mặc định của trình duyệt (nó luôn full trắng, che mất
-     phần fill động set qua inline style background ở JSX) */
   -webkit-appearance: none;
   appearance: none;
   outline: none;

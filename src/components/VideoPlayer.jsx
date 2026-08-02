@@ -69,6 +69,8 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
   const [duration, setDuration] = useState(0)
   const [muted, setMuted] = useState(false)
   const [volume, setVolume] = useState(100)
+  const [showVolumeSlider, setShowVolumeSlider] = useState(false)
+  const volumeWrapperRef = useRef(null)
 
   // Khởi tạo player 1 lần khi component mount
   useEffect(() => {
@@ -137,23 +139,27 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
     }
   }, [isPlaying])
 
+  // Bấm ra ngoài khu vực icon loa + thanh volume dọc thì tự đóng popup
+  useEffect(() => {
+    if (!showVolumeSlider) return
+    function handleClickOutside(e) {
+      if (
+        volumeWrapperRef.current &&
+        !volumeWrapperRef.current.contains(e.target)
+      ) {
+        setShowVolumeSlider(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [showVolumeSlider])
+
   function togglePlay() {
     if (!playerRef.current) return
     if (isPlaying) {
       playerRef.current.pauseVideo()
     } else {
       playerRef.current.playVideo()
-    }
-  }
-
-  function toggleMute() {
-    if (!playerRef.current) return
-    if (muted) {
-      playerRef.current.unMute()
-      setMuted(false)
-    } else {
-      playerRef.current.mute()
-      setMuted(true)
     }
   }
 
@@ -254,23 +260,33 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
 
         <span className="video-player__time">{formatTime(duration)}</span>
 
-        <button type="button" onClick={toggleMute} className="video-player__btn">
-          {muted || volume === 0 ? icons.volumeOff : icons.volumeOn}
-        </button>
-
-        <input
-          type="range"
-          min="0"
-          max="100"
-          value={muted ? 0 : volume}
-          onChange={handleVolumeChange}
-          className="video-player__volume-slider"
-          style={{
-            background: `linear-gradient(to right, var(--text-primary) ${
-              muted ? 0 : volume
-            }%, var(--border-color) ${muted ? 0 : volume}%)`,
-          }}
-        />
+        <div className="video-player__volume-wrapper" ref={volumeWrapperRef}>
+          {showVolumeSlider && (
+            <div className="video-player__volume-popup">
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={muted ? 0 : volume}
+                onChange={handleVolumeChange}
+                className="video-player__volume-slider"
+                style={{
+                  background: `linear-gradient(to right, var(--text-primary) ${
+                    muted ? 0 : volume
+                  }%, var(--border-color) ${muted ? 0 : volume}%)`,
+                }}
+              />
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowVolumeSlider((v) => !v)}
+            className="video-player__btn"
+            aria-label="Âm lượng"
+          >
+            {muted || volume === 0 ? icons.volumeOff : icons.volumeOn}
+          </button>
+        </div>
 
         <button
           type="button"
