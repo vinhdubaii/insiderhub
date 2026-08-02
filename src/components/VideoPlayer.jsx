@@ -33,6 +33,32 @@ const icons = {
       <path d="M9 4h-2v3H4v2h5V4Zm6 0v5h5V7h-3V4h-2ZM4 15v2h3v3h2v-5H4Zm11 5h2v-3h3v-2h-5v5Z" />
     </svg>
   ),
+  skipBack: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M8 5 3 9l5 4" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M3 9h9a6 6 0 1 1-5.2 9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <text x="10.5" y="16.5" fontSize="6.5" stroke="none" fill="currentColor">
+        5
+      </text>
+    </svg>
+  ),
+  skipForward: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M16 5l5 4-5 4" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M21 9h-9a6 6 0 1 0 5.2 9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <text x="6" y="16.5" fontSize="6.5" stroke="none" fill="currentColor">
+        5
+      </text>
+    </svg>
+  ),
 }
 
 function formatTime(seconds) {
@@ -69,12 +95,7 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
   const [duration, setDuration] = useState(0)
   const [muted, setMuted] = useState(false)
   const [volume, setVolume] = useState(100)
-  const [showVolumeSlider, setShowVolumeSlider] = useState(false)
-  const volumeWrapperRef = useRef(null)
   const volumeTrackRef = useRef(null)
-  // Cờ đánh dấu đang kéo thanh volume dở tay. Dùng ref (không phải state)
-  // vì cần đọc giá trị mới nhất ngay trong event handler, không chờ re-render.
-  const isDraggingVolumeRef = useRef(false)
 
   // Khởi tạo player 1 lần khi component mount
   useEffect(() => {
@@ -143,32 +164,23 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
     }
   }, [isPlaying])
 
-  // Bấm ra ngoài khu vực icon loa + popup volume thì tự đóng.
-  // Bỏ qua hoàn toàn nếu đang trong lúc kéo (isDraggingVolumeRef) -
-  // đây chính là chỗ gây lỗi "kéo là mất" ở bản trước: mousedown lúc
-  // bắt đầu kéo (hoặc mouseup lúc thả tay ra ngoài track) bị hiểu
-  // nhầm thành "bấm ra ngoài" và tự đóng popup giữa chừng.
-  useEffect(() => {
-    if (!showVolumeSlider) return
-    function handleClickOutside(e) {
-      if (isDraggingVolumeRef.current) return
-      if (
-        volumeWrapperRef.current &&
-        !volumeWrapperRef.current.contains(e.target)
-      ) {
-        setShowVolumeSlider(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [showVolumeSlider])
-
   function togglePlay() {
     if (!playerRef.current) return
     if (isPlaying) {
       playerRef.current.pauseVideo()
     } else {
       playerRef.current.playVideo()
+    }
+  }
+
+  function toggleMute() {
+    if (!playerRef.current) return
+    if (muted) {
+      playerRef.current.unMute()
+      setMuted(false)
+    } else {
+      playerRef.current.mute()
+      setMuted(true)
     }
   }
 
@@ -187,50 +199,47 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
     }
   }
 
-  // Tính % âm lượng theo vị trí Y trên track dọc (đáy = 0%, đỉnh = 100%)
-  function volumeFromClientY(clientY) {
+  // Tính % âm lượng theo vị trí X trên track ngang (trái = 0%, phải = 100%)
+  function volumeFromClientX(clientX) {
     const track = volumeTrackRef.current
     if (!track) return 0
     const rect = track.getBoundingClientRect()
-    const ratio = (rect.bottom - clientY) / rect.height
+    const ratio = (clientX - rect.left) / rect.width
     return Math.round(Math.min(1, Math.max(0, ratio)) * 100)
   }
 
   // Custom kéo bằng div thuần (mousemove/touchmove ở cấp document),
   // KHÔNG dùng input[type=range] vì input gốc gây nhiều lỗi vặt khi
-  // style lại (đặc biệt là xoay dọc) và khó style fill đồng bộ UI.
+  // style lại và khó style fill đồng bộ UI.
   function handleVolumeDragStart(e) {
-    // Chặn sự kiện lan lên tới document ngay tại gốc - đảm bảo listener
-    // "bấm ra ngoài thì đóng popup" không bao giờ nhận được sự kiện này,
-    // bất kể thứ tự thực thi giữa React và native listener ra sao.
-    e.stopPropagation()
-    isDraggingVolumeRef.current = true
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY
-    applyVolume(volumeFromClientY(clientY))
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX
+    applyVolume(volumeFromClientX(clientX))
 
     function handleMove(moveEvent) {
-      const y = moveEvent.touches
-        ? moveEvent.touches[0].clientY
-        : moveEvent.clientY
-      applyVolume(volumeFromClientY(y))
+      const x = moveEvent.touches
+        ? moveEvent.touches[0].clientX
+        : moveEvent.clientX
+      applyVolume(volumeFromClientX(x))
     }
     function handleEnd() {
       document.removeEventListener('mousemove', handleMove)
       document.removeEventListener('mouseup', handleEnd)
       document.removeEventListener('touchmove', handleMove)
       document.removeEventListener('touchend', handleEnd)
-      // Đợi 1 nhịp trước khi tắt cờ, để chặn luôn cả sự kiện "click"
-      // phát sinh ngay sau mouseup của cùng thao tác kéo (không để nó
-      // bị hiểu nhầm là 1 lần bấm-ra-ngoài mới, làm đóng popup oan).
-      setTimeout(() => {
-        isDraggingVolumeRef.current = false
-      }, 0)
     }
 
     document.addEventListener('mousemove', handleMove)
     document.addEventListener('mouseup', handleEnd)
     document.addEventListener('touchmove', handleMove, { passive: false })
     document.addEventListener('touchend', handleEnd)
+  }
+
+  // Tua nhanh 5 giây, không vượt quá 0 hoặc thời lượng video
+  function skipTime(delta) {
+    if (!playerRef.current || !duration) return
+    const newTime = Math.min(duration, Math.max(0, currentTime + delta))
+    playerRef.current.seekTo(newTime, true)
+    setCurrentTime(newTime)
   }
 
   function handleSeek(e) {
@@ -300,57 +309,62 @@ function VideoPlayer({ videoId, title = 'Video bài giảng' }) {
         />
       </div>
 
+      {/* Hàng 1: seek bar full-width, tách riêng để control bar bên dưới
+          có đủ chỗ ngang cho các nút + thanh volume dài, đỡ chật trên mobile */}
+      <div className="video-player__seek-row" onClick={handleSeek}>
+        <div
+          className="video-player__seekbar-fill"
+          style={{ width: `${progressPercent}%` }}
+        />
+      </div>
+
       <div className="video-player__controls">
         <button type="button" onClick={togglePlay} className="video-player__btn">
           {isPlaying ? icons.pause : icons.play}
         </button>
 
-        <span className="video-player__time">{formatTime(currentTime)}</span>
+        <button
+          type="button"
+          onClick={() => skipTime(-5)}
+          className="video-player__btn"
+          aria-label="Lùi 5 giây"
+        >
+          {icons.skipBack}
+        </button>
 
-        <div className="video-player__seekbar" onClick={handleSeek}>
+        <button
+          type="button"
+          onClick={() => skipTime(5)}
+          className="video-player__btn"
+          aria-label="Tiến 5 giây"
+        >
+          {icons.skipForward}
+        </button>
+
+        <span className="video-player__time">
+          {formatTime(currentTime)} / {formatTime(duration)}
+        </span>
+
+        <div className="video-player__spacer" />
+
+        <button type="button" onClick={toggleMute} className="video-player__btn">
+          {muted || volume === 0 ? icons.volumeOff : icons.volumeOn}
+        </button>
+
+        <div
+          className="video-player__volume-track"
+          ref={volumeTrackRef}
+          onMouseDown={handleVolumeDragStart}
+          onTouchStart={handleVolumeDragStart}
+        >
           <div
-            className="video-player__seekbar-fill"
-            style={{ width: `${progressPercent}%` }}
+            className="video-player__volume-fill"
+            style={{ width: `${muted ? 0 : volume}%` }}
           />
-        </div>
-
-        <span className="video-player__time">{formatTime(duration)}</span>
-
-        <div className="video-player__volume-wrapper" ref={volumeWrapperRef}>
-          {showVolumeSlider && (
-            <div
-              className="video-player__volume-popup"
-              onMouseDown={(e) => e.stopPropagation()}
-              onTouchStart={(e) => e.stopPropagation()}
-            >
-              <span className="video-player__volume-percent">
-                {muted ? 0 : volume}%
-              </span>
-              <div
-                className="video-player__volume-track"
-                ref={volumeTrackRef}
-                onMouseDown={handleVolumeDragStart}
-                onTouchStart={handleVolumeDragStart}
-              >
-                <div
-                  className="video-player__volume-fill"
-                  style={{ height: `${muted ? 0 : volume}%` }}
-                />
-                <div
-                  className="video-player__volume-thumb"
-                  style={{ bottom: `${muted ? 0 : volume}%` }}
-                />
-              </div>
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowVolumeSlider((v) => !v)}
-            className="video-player__btn"
-            aria-label="Âm lượng"
-          >
-            {muted || volume === 0 ? icons.volumeOff : icons.volumeOn}
-          </button>
+          <div
+            className="video-player__volume-thumb"
+            style={{ left: `${muted ? 0 : volume}%` }}
+          />
         </div>
 
         <button
